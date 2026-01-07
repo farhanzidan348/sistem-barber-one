@@ -6,6 +6,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 
 class Admin extends Authenticatable
 {
+    protected $connection = 'mysql'; // ⬅️ WAJIB TAMBAH INI
     protected $table = 'admin';
     protected $primaryKey = 'id_admin';
     public $timestamps = false;

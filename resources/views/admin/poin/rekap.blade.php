@@ -75,7 +75,10 @@
                         <tr>
                             <td>{{ $d['nama_pelanggan'] }}</td>
                             <td>{{ $d['email'] }}</td>
-                            <td class="fw-bold text-success">{{ $d['total_poin'] }}</td>
+                            <td class="fw-bold text-success">
+                             {{ $d->total_poin }}
+                            </td>
+
                             <td>
                                 <a href="{{ route('admin.poin.detail', $d['id_pelanggan']) }}"
                                    class="btn btn-warning btn-sm">

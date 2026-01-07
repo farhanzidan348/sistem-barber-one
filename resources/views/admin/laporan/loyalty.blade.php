@@ -221,30 +221,72 @@
                     </tbody>
                 </table>
 
-                {{-- PENUKARAN --}}
-                <h6 class="mt-4 text-danger">− Penukaran Poin</h6>
-                <table class="table table-sm">
-                    <thead>
-                        <tr>
-                            <th>Program</th>
-                            <th class="text-end">Poin</th>
-                            <th>Tanggal</th>
-                            <th>Jam</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($detailKeluar[$r['id_pelanggan']] ?? [] as $k)
-                            <tr>
-                                <td>{{ $k['program'] }}</td>
-                                <td class="text-end text-minus">-{{ $k['poin'] }}</td>
-                                <td>{{ $k['tanggal'] }}</td>
-                                <td>{{ $k['jam'] }}</td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="4" class="text-muted text-center">Tidak ada penukaran</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
+              {{-- PENUKARAN --}}
+<h6 class="mt-4 text-danger">− Penukaran Poin</h6>
+<table class="table table-sm">
+    <thead>
+        <tr>
+            <th>Program</th>
+            <th class="text-end">Poin</th>
+            <th>Tanggal</th>
+            <th>Jam</th>
+            <th>Status</th>
+            <th class="text-center">Aksi</th>
+        </tr>
+    </thead>
+    <tbody>
+        @forelse($detailKeluar[$r['id_pelanggan']] ?? [] as $k)
+            <tr>
+                <td>{{ $k['program'] }}</td>
+
+                <td class="text-end text-minus">
+                    -{{ $k['poin'] }}
+                </td>
+
+                <td>{{ $k['tanggal'] }}</td>
+                <td>{{ $k['jam'] }}</td>
+
+                {{-- STATUS --}}
+                <td>
+                    @if($k['status_penggunaan'] === 'belum')
+                        <span class="badge bg-warning text-dark">
+                            Belum Digunakan
+                        </span>
+                    @else
+                        <span class="badge bg-success">
+                            Sudah Digunakan
+                        </span>
+                    @endif
+                </td>
+
+                {{-- AKSI ADMIN --}}
+                <td class="text-center">
+                    @if($k['status_penggunaan'] === 'belum')
+<form action="{{ route('admin.laporan.poin.penukaran.gunakan', $k['id_transaksi']) }}"
+      method="POST"
+      onsubmit="return confirm('Tandai reward ini sebagai sudah digunakan?')">
+    @csrf
+    @method('PATCH')
+    <button class="btn btn-sm btn-success">
+        ✔ Gunakan
+    </button>
+</form>
+@else
+<span class="badge bg-success">Sudah Digunakan</span>
+@endif
+
+                </td>
+            </tr>
+        @empty
+            <tr>
+                <td colspan="6" class="text-muted text-center">
+                    Tidak ada penukaran
+                </td>
+            </tr>
+        @endforelse
+    </tbody>
+</table>
+
 
             </div>
         </div>

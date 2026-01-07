@@ -12,7 +12,7 @@ class PelangganProfileController extends Controller
     public function show()
     {
         $user = Auth::guard('pelanggan')->user();
-        return view('pelanggan.profil.index', compact('user'));
+        return view('pelanggan.profil.show', compact('user'));
     }
 
     /** Edit profil pelanggan */
@@ -56,9 +56,9 @@ class PelangganProfileController extends Controller
         $user = Auth::guard('pelanggan')->user();
 
         $request->validate([
-            'password_lama'      => 'required',
-            'password_baru'      => 'required|min:6',
-            'password_konfirmasi'=> 'required|same:password_baru',
+            'password_lama'       => 'required',
+            'password_baru'       => 'required|min:6',
+            'password_konfirmasi' => 'required|same:password_baru',
         ]);
 
         if (!Hash::check($request->password_lama, $user->password)) {

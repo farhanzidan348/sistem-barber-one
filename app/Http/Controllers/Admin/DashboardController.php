@@ -14,26 +14,21 @@ class DashboardController extends Controller
     /* ===================== INDEX ===================== */
     public function index()
     {
-        // Dashboard SELALU default hari ini
         $today = Carbon::today()->toDateString();
 
-        // Grafik utama: reservasi per jam (harian)
         $chart = $this->chartReservasiPerJam($today);
 
         return view('admin.dashboard', [
             'today' => $today,
-
-            // KPI HARIAN (SUMBER DATA AMAN)
             'kpiReservasiHariIni' => array_sum($chart['values']),
             'kpiWalkinHariIni'    => $this->countWalkin($today),
             'kpiPenukaranHariIni' => $this->countPenukaran($today),
         ]);
     }
 
-    /* ===================== FILTER AJAX (HARIAN) ===================== */
+    /* ===================== FILTER AJAX ===================== */
     public function filterHari(Request $request)
     {
-        // Dashboard hanya main di HARIAN
         $tanggal = $request->tanggal ?? Carbon::today()->toDateString();
         $type    = $request->type ?? 'reservasi';
 
@@ -54,15 +49,11 @@ class DashboardController extends Controller
             'values' => $chart['values'],
             'rows'   => $rows,
             'chart_type' => $type,
-
-            // KPI (SELALU DIHITUNG ULANG PER HARI)
             'kpi' => [
                 'reservasi' => array_sum($this->chartReservasiPerJam($tanggal)['values']),
                 'walkin'    => $this->countWalkin($tanggal),
                 'penukaran' => $this->countPenukaran($tanggal),
             ],
-
-            // SIDEBAR (INSIGHT RINGKAS HARIAN)
             'top_layanan' => [
                 'labels' => $this->getLayananTerlaris($tanggal)->pluck('nama_layanan'),
                 'values' => $this->getLayananTerlaris($tanggal)->pluck('total'),
@@ -85,9 +76,7 @@ class DashboardController extends Controller
 
         return [
             'labels' => $jamOperasional->toArray(),
-            'values' => $jamOperasional
-                ->map(fn ($jam) => $map[$jam] ?? 0)
-                ->toArray(),
+            'values' => $jamOperasional->map(fn ($jam) => $map[$jam] ?? 0)->toArray(),
         ];
     }
 
@@ -113,10 +102,7 @@ class DashboardController extends Controller
             ->whereDate('tanggal', $tanggal)
             ->join('layanan', 'layanan.id_layanan', '=', 'poin_transaksi.id_sumber')
             ->groupBy('layanan.nama_layanan')
-            ->select(
-                'layanan.nama_layanan as label',
-                DB::raw('COUNT(*) as total')
-            )
+            ->select('layanan.nama_layanan as label', DB::raw('COUNT(*) as total'))
             ->get();
 
         return [
@@ -130,17 +116,9 @@ class DashboardController extends Controller
         $rows = PoinTransaksi::where('jenis', 'kurang')
             ->where('sumber', 'penukaran')
             ->whereDate('tanggal', $tanggal)
-            ->join(
-                'loyalty_program',
-                'loyalty_program.id_program',
-                '=',
-                'poin_transaksi.id_sumber'
-            )
+            ->join('loyalty_program', 'loyalty_program.id_program', '=', 'poin_transaksi.id_sumber')
             ->groupBy('loyalty_program.nama_program')
-            ->select(
-                'loyalty_program.nama_program as label',
-                DB::raw('COUNT(*) as total')
-            )
+            ->select('loyalty_program.nama_program as label', DB::raw('COUNT(*) as total'))
             ->orderByDesc('total')
             ->get();
 
@@ -151,14 +129,57 @@ class DashboardController extends Controller
     }
 
     /* ===================== TABLE ===================== */
-    private function tabelReservasi($tanggal)
-    {
-        return Reservasi::with(['pelanggan', 'detail.layanan'])
-            ->whereDate('tanggal_reservasi', $tanggal)
-            ->whereIn('status', ['menunggu', 'hadir', 'selesai'])
-            ->orderBy('jam_reservasi')
-            ->get()
-            ->map(fn ($r) => [
+   private function tabelReservasi($tanggal)
+{
+    return Reservasi::with(['pelanggan', 'detail.layanan'])
+        ->whereDate('tanggal_reservasi', $tanggal)
+        ->whereIn('status', ['menunggu', 'hadir', 'selesai'])
+        ->orderBy('jam_reservasi')
+        ->get()
+        ->map(function ($r) {
+
+            $aksi = '-';
+
+            // =====================
+            // STATUS: MENUNGGU → HADIR
+            // =====================
+            if ($r->status === 'menunggu') {
+                $aksi = '
+                    <form method="POST" action="'.route('admin.reservasi.status', $r->id_reservasi).'" 
+                          onsubmit="return confirm(\'Tandai pelanggan sudah hadir?\')">
+                        '.csrf_field().'
+                        '.method_field('PATCH').'
+                        <input type="hidden" name="status" value="hadir">
+                        <button class="btn btn-sm btn-warning">
+                            Hadir
+                        </button>
+                    </form>';
+            }
+
+            // =====================
+            // STATUS: HADIR → SELESAI
+            // =====================
+            elseif ($r->status === 'hadir') {
+                $aksi = '
+                    <form method="POST" action="'.route('admin.reservasi.status', $r->id_reservasi).'" 
+                          onsubmit="return confirm(\'Yakin ingin menyelesaikan transaksi ini?\')">
+                        '.csrf_field().'
+                        '.method_field('PATCH').'
+                        <input type="hidden" name="status" value="selesai">
+                        <button class="btn btn-sm btn-success">
+                            Selesai
+                        </button>
+                    </form>';
+            }
+
+            // =====================
+            // STATUS: SELESAI → TIDAK BISA APA-APA
+            // =====================
+            else {
+                $aksi = '<span class="text-muted">-</span>';
+            }
+
+            return [
                 'id_reservasi' => $r->id_reservasi,
                 'pelanggan'    => $r->pelanggan->nama_pelanggan ?? '-',
                 'layanan'      => $r->detail
@@ -168,9 +189,12 @@ class DashboardController extends Controller
                 'waktu'        => substr($r->jam_reservasi, 0, 5),
                 'total'        => number_format($r->total_harga, 0, ',', '.'),
                 'status'       => $r->status,
-            ])
-            ->toArray();
-    }
+                'aksi'         => $aksi,
+            ];
+        })
+        ->toArray();
+}
+
 
     private function tabelWalkin($tanggal)
     {
@@ -197,12 +221,7 @@ class DashboardController extends Controller
         return PoinTransaksi::where('jenis', 'kurang')
             ->where('sumber', 'penukaran')
             ->whereDate('tanggal', $tanggal)
-            ->join(
-                'loyalty_program',
-                'loyalty_program.id_program',
-                '=',
-                'poin_transaksi.id_sumber'
-            )
+            ->join('loyalty_program', 'loyalty_program.id_program', '=', 'poin_transaksi.id_sumber')
             ->with('pelanggan')
             ->select('poin_transaksi.*', 'loyalty_program.nama_program')
             ->orderBy('poin_transaksi.jam')

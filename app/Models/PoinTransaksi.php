@@ -13,52 +13,60 @@ class PoinTransaksi extends Model
     protected $primaryKey = 'id_transaksi';
     public $timestamps = false;
 
-    /**
-     * Kolom yang boleh diisi
-     */
     protected $fillable = [
-        'id_pelanggan',
-        'jenis',            // tambah | kurang
-        'sumber',           // reservasi | walkin | penukaran
-        'id_sumber',        // id_layanan / id_program
-        'poin_perubahan',
-        'poin_total',
-        'deskripsi',
-        'tanggal',
-        'jam',
-    ];
-
-    /* =====================================================
-     | RELATIONSHIP
-     ===================================================== */
+    'id_pelanggan',
+    'jenis',
+    'sumber',
+    'id_sumber',
+    'kode_tiket',
+    'poin_perubahan',
+    'deskripsi',
+    'tanggal',
+    'jam',
+    'status_penggunaan', 
+];
 
     /**
-     * Relasi ke pelanggan
+     * ======================================
+     * AUTO SET TANGGAL & JAM (AMAN)
+     * ======================================
      */
+    protected static function booted()
+    {
+        static::creating(function ($model) {
+
+            if (empty($model->tanggal)) {
+                $model->tanggal = now()->toDateString();
+            }
+
+            if (empty($model->jam)) {
+                $model->jam = now()->format('H:i:s');
+            }
+        });
+    }
+
+    /* ======================================
+     * RELATIONSHIP
+     * ====================================== */
+
     public function pelanggan()
     {
         return $this->belongsTo(Pelanggan::class, 'id_pelanggan', 'id_pelanggan');
     }
 
-    /**
-     * Relasi ke layanan (walk-in)
-     */
     public function layanan()
     {
         return $this->belongsTo(Layanan::class, 'id_sumber', 'id_layanan');
     }
 
-    /**
-     * Relasi ke program loyalty (penukaran)
-     */
     public function program()
     {
         return $this->belongsTo(LoyaltyProgram::class, 'id_sumber', 'id_program');
     }
 
-    /* =====================================================
-     | HELPER BOOLEAN
-     ===================================================== */
+    /* ======================================
+     * HELPER / FORMATTER
+     * ====================================== */
 
     public function isTambah(): bool
     {
@@ -85,39 +93,46 @@ class PoinTransaksi extends Model
         return $this->sumber === 'penukaran';
     }
 
-    /* =====================================================
-     | ACCESSOR (UNTUK UI)
-     ===================================================== */
-
-    /**
-     * Jam format HH:mm
-     */
     public function getJamShortAttribute(): ?string
     {
         return $this->jam ? substr($this->jam, 0, 5) : null;
     }
 
-    /**
-     * Label jenis transaksi
-     */
     public function getLabelJenisAttribute(): string
     {
         return match ($this->jenis) {
             'tambah' => 'Tambah Poin',
             'kurang' => 'Penukaran',
-            default => '-',
+            default  => '-',
         };
     }
 
-    /**
-     * Warna badge berdasarkan jenis
-     */
     public function getBadgeColorAttribute(): string
     {
         return match ($this->jenis) {
             'tambah' => 'success',
             'kurang' => 'danger',
-            default => 'secondary',
+            default  => 'secondary',
         };
     }
+
+   public function sudahDigunakan(): bool
+{
+    return $this->status_penggunaan === 'digunakan';
+}
+
+public function getStatusLabelAttribute(): string
+{
+    return $this->sudahDigunakan()
+        ? 'Sudah Digunakan'
+        : 'Belum Digunakan';
+}
+
+public function getStatusBadgeAttribute(): string
+{
+    return $this->sudahDigunakan()
+        ? 'success'
+        : 'warning';
+}
+
 }

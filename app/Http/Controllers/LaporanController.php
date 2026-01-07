@@ -74,21 +74,30 @@ class LaporanController extends Controller
          * LEVEL 1 — MASTER (RINGKAS PER PELANGGAN)
          * ======================================================== */
         $ringkas = (clone $baseQuery)
-            ->select(
-                'id_pelanggan',
-                DB::raw('SUM(poin_perubahan) as total_poin')
-            )
-            ->groupBy('id_pelanggan')
-            ->orderByDesc('total_poin')
-            ->get()
-            ->map(function ($row) {
-                return [
-                    'id_pelanggan' => $row->id_pelanggan,
-                    'nama'         => $row->pelanggan->nama_pelanggan ?? '-',
-                    'total_poin'   => (int) $row->total_poin,
-                ];
-            })
-            ->toArray();
+    ->select(
+        'id_pelanggan',
+        DB::raw("
+            SUM(
+                CASE
+                    WHEN jenis = 'tambah' THEN poin_perubahan
+                    WHEN jenis = 'kurang' THEN -poin_perubahan
+                    ELSE 0
+                END
+            ) as total_poin
+        ")
+    )
+    ->groupBy('id_pelanggan')
+    ->orderByDesc('total_poin')
+    ->get()
+    ->map(function ($row) {
+        return [
+            'id_pelanggan' => $row->id_pelanggan,
+            'nama'         => $row->pelanggan->nama_pelanggan ?? '-',
+            'total_poin'   => (int) $row->total_poin,
+        ];
+    })
+    ->toArray();
+
 
         /* ========================================================
          * LEVEL 2 — DETAIL POIN MASUK
@@ -116,24 +125,27 @@ class LaporanController extends Controller
          * LEVEL 3 — DETAIL POIN KELUAR
          * (PENUKARAN PROGRAM LOYALTY)
          * ======================================================== */
-        $detailKeluar = (clone $baseQuery)
-            ->where('jenis', 'kurang')
-            ->where('sumber', 'penukaran')
-            ->orderBy('tanggal')
-            ->orderBy('jam')
-            ->get()
-            ->groupBy('id_pelanggan')
-            ->map(function ($rows) {
-                return $rows->map(function ($p) {
-                    return [
-                        'program'  => $p->program->nama_program ?? '-',
-                        'poin'     => abs((int) $p->poin_perubahan),
-                        'tanggal'  => Carbon::parse($p->tanggal)->format('d/m/Y'),
-                        'jam'      => $p->jam ? substr($p->jam, 0, 5) : '-',
-                    ];
-                })->toArray();
-            })
-            ->toArray();
+     $detailKeluar = (clone $baseQuery)
+    ->where('jenis', 'kurang')
+    ->where('sumber', 'penukaran')
+    ->orderBy('tanggal')
+    ->orderBy('jam')
+    ->get()
+    ->groupBy('id_pelanggan')
+    ->map(function ($rows) {
+        return $rows->map(function ($p) {
+            return [
+                'id_transaksi'     => $p->id_transaksi,
+                'program'          => $p->program->nama_program ?? '-',
+                'poin'             => abs((int) $p->poin_perubahan),
+                'tanggal'          => \Carbon\Carbon::parse($p->tanggal)->format('d/m/Y'),
+                'jam'              => $p->jam ? substr($p->jam, 0, 5) : '-',
+                'status_penggunaan'=> $p->status_penggunaan ?? 'belum',
+            ];
+        })->toArray();
+    })
+    ->toArray();
+
 
         /* ========================================================
          * RETURN VIEW

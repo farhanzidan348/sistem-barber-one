@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use App\Models\PoinTransaksi;
 
 class Pelanggan extends Authenticatable
 {
@@ -27,19 +28,33 @@ class Pelanggan extends Authenticatable
     ];
 
     /**
-     * Relasi ke tabel poin_transaksi
+     * ============================
+     * RELATION
+     * ============================
      */
     public function poinTransaksi()
     {
         return $this->hasMany(PoinTransaksi::class, 'id_pelanggan', 'id_pelanggan');
     }
 
-    /**
-     * TOTAL POIN (DARI poin_transaksi)
-     * Tidak pakai kolom total_poin di tabel pelanggan
-     */
-    public function getTotalPoinAttribute()
-    {
-        return $this->poinTransaksi()->sum('poin_perubahan');
-    }
+  public function getTotalPoinAttribute()
+{
+    return (int) $this->poinTransaksi()
+        ->selectRaw("
+            COALESCE(SUM(
+                CASE 
+                    WHEN jenis = 'tambah' THEN poin_perubahan
+                    WHEN jenis = 'kurang' THEN -poin_perubahan
+                    ELSE 0
+                END
+            ), 0) as total
+        ")
+        ->value('total');
+}
+
+public function cukupPoin(int $dibutuhkan): bool
+{
+    return $this->total_poin >= $dibutuhkan;
+}
+
 }

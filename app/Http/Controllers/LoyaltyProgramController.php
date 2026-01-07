@@ -3,12 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\LoyaltyProgramStoreRequest;
-use App\Models\{LoyaltyProgram, Pelanggan};
+use App\Models\LoyaltyProgram;
+use App\Models\Pelanggan;
 use App\Services\WhatsAppService;
+use Illuminate\Support\Facades\Log;
 
 class LoyaltyProgramController extends Controller
 {
-    /** List + form buat program */
+    /**
+     * ===============================
+     * LIST PROGRAM LOYALTY
+     * ===============================
+     */
     public function index()
     {
         return view('admin.loyalty.index', [
@@ -16,20 +22,40 @@ class LoyaltyProgramController extends Controller
         ]);
     }
 
-    /** Simpan program + broadcast WA (Notifikasi 2) */
-    public function store(LoyaltyProgramStoreRequest $r, WhatsAppService $wa)
+    /**
+     * ===============================
+     * SIMPAN PROGRAM + BROADCAST WA
+     * ===============================
+     */
+    public function store(LoyaltyProgramStoreRequest $request, WhatsAppService $wa)
     {
-        $program = LoyaltyProgram::create($r->validated());
-
-        foreach (Pelanggan::whereNotNull('no_telp')->cursor() as $p) {
-            $wa->sendLoyaltyProgram($p->no_telp, [
-                'nama'      => $program->nama_program,
-                'syarat'    => $program->syarat_poin,
-                'reward'    => $program->reward,
-                'deskripsi' => $program->deskripsi,
+        try {
+            $program = LoyaltyProgram::create([
+                'nama_program' => $request->nama_program,
+                'syarat_poin'  => $request->syarat_poin,
+                'reward'       => $request->reward,
+                'deskripsi'    => $request->deskripsi,
             ]);
-        }
 
-        return back()->with('success','Program loyalty dibuat & broadcast WA terkirim.');
+            // Broadcast WA (non blocking)
+            foreach (Pelanggan::whereNotNull('no_telp')->cursor() as $pelanggan) {
+                try {
+                    $wa->sendLoyaltyProgram($pelanggan->no_telp, [
+                        'nama'      => $program->nama_program,
+                        'syarat'    => $program->syarat_poin,
+                        'reward'    => $program->reward,
+                        'deskripsi' => $program->deskripsi,
+                    ]);
+                } catch (\Throwable $e) {
+                    Log::warning("WA gagal ke {$pelanggan->no_telp}: {$e->getMessage()}");
+                }
+            }
+
+            return back()->with('success', 'Program loyalty berhasil dibuat & dikirim.');
+
+        } catch (\Throwable $e) {
+            Log::error('Gagal simpan loyalty: ' . $e->getMessage());
+            return back()->with('error', 'Gagal menyimpan program loyalty.');
+        }
     }
 }

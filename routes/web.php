@@ -14,6 +14,9 @@ use App\Http\Controllers\PoinTransaksiController;
 use App\Http\Controllers\LoyaltyProgramController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\PelangganProfileController;
+use App\Http\Controllers\Pelanggan\LoyaltyProgramController as PelangganLoyaltyProgramController;
+
+
 
 /* ============================================================== */
 /*                         ROOT REDIRECT                          */
@@ -43,6 +46,12 @@ Route::middleware('guest')->group(function () {
     Route::get('/register',  [RegisterController::class, 'showRegistrationForm'])->name('register');
     Route::post('/register', [RegisterController::class, 'register'])->name('register.post');
 });
+/* ===================== LOGIN PELANGGAN ===================== */
+Route::get('/pelanggan/login', [LoginController::class, 'showLogin'])
+    ->name('pelanggan.login');
+
+Route::post('/pelanggan/login', [LoginController::class, 'smartLogin'])
+    ->name('pelanggan.login.post');
 
 /* LOGOUT */
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
@@ -207,13 +216,18 @@ Route::prefix('laporan')->name('laporan.')->group(function () {
      | LAPORAN POIN LOYALTY — SATU HALAMAN FINAL
      ======================================================== */
 
-    // Halaman utama laporan poin loyalty
     Route::get('/loyalty', [LaporanController::class, 'loyaltyIndex'])
         ->name('loyalty');
 
-    // ✅ EXPORT CSV (INI YANG TADI ERROR KARENA BELUM ADA)
+    
     Route::get('/loyalty/export', [LaporanController::class, 'exportLoyaltyCsv'])
         ->name('loyalty.export');
+
+    Route::patch(
+    '/poin/penukaran/{id}/gunakan',
+    [PoinTransaksiController::class, 'tandaiDigunakan']
+)->name('poin.penukaran.gunakan');
+
 
 
     /* ========================================================
@@ -231,6 +245,8 @@ Route::prefix('laporan')->name('laporan.')->group(function () {
 
 
 
+
+
 /* ============================================================== */
 /*                     PELANGGAN SECTION                          */
 /* ============================================================== */
@@ -239,7 +255,7 @@ Route::middleware(['auth:pelanggan', 'role:pelanggan'])
     ->name('pelanggan.')
     ->group(function () {
 
-        /* DASHBOARD */
+        /* ================= DASHBOARD ================= */
         Route::get('/dashboard', fn () => view('pelanggan.dashboard'))
             ->name('dashboard');
 
@@ -267,24 +283,36 @@ Route::middleware(['auth:pelanggan', 'role:pelanggan'])
             Route::get('/detail/{id}', [ReservasiController::class, 'detailPelanggan'])->name('detail');
             Route::get('/jam-terpakai', [ReservasiController::class, 'jamTerpakai'])->name('jam-terpakai');
         });
-/* ======================================================
-         * LOYALTY PROGRAM (AMAN & SESUAI DATABASE)
-         * ====================================================== */
-        Route::prefix('loyalty-program')->name('loyalty-program.')->group(function () {
 
-            // halaman utama loyalty
-            Route::get('/',
-                [\App\Http\Controllers\Pelanggan\LoyaltyProgramController::class, 'index']
-            )->name('index');
+        /* ======================================================
+         | LOYALTY PROGRAM (PELANGGAN)
+         ====================================================== */
+        Route::prefix('loyalty-program')
+            ->name('loyalty-program.')
+            ->group(function () {
 
-            // proses tukar poin
-            Route::post('/claim/{id}',
-                [\App\Http\Controllers\Pelanggan\LoyaltyProgramController::class, 'claim']
-            )->name('claim');
-        });
+                Route::get('/',
+                    [\App\Http\Controllers\Pelanggan\LoyaltyProgramController::class, 'index']
+                )->name('index');
 
-        /* ================= RIWAYAT POIN ================= */
+                Route::post('/claim/{id}',
+                    [\App\Http\Controllers\Pelanggan\LoyaltyProgramController::class, 'claim']
+                )->name('claim');
+
+                Route::get('/result/{id}',
+                    [\App\Http\Controllers\Pelanggan\LoyaltyProgramController::class, 'showResult']
+                )->name('result');
+
+                Route::get('/riwayat',
+                    [\App\Http\Controllers\Pelanggan\LoyaltyProgramController::class, 'riwayat']
+                )->name('riwayat');
+            });
+
+        /* ===============================
+         * RIWAYAT POIN (SEMUA TRANSAKSI)
+         * =============================== */
         Route::get('/poin',
             [PoinTransaksiController::class, 'riwayatPelanggan']
         )->name('poin.index');
+
     });

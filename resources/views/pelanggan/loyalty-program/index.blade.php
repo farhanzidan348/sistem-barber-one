@@ -27,20 +27,27 @@
             <h6 class="text-uppercase opacity-75 mb-2">Total Poin Anda</h6>
 
             <h1 class="fw-bold display-4 mb-2 text-warning">
-                {{ auth()->guard('pelanggan')->user()->total_poin }}
+                {{ $pelanggan->total_poin }}
             </h1>
 
             <p class="mb-0 opacity-75">
-                Gunakan poin untuk menukarkan reward menarik 🎁
+                Gunakan poin untuk menukarkan reward menarik 
             </p>
         </div>
     </div>
 
-    {{-- ================= DAFTAR REWARD ================= --}}
+    {{-- ================= HEADER DAFTAR REWARD + RIWAYAT ================= --}}
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h4 class="fw-bold mb-0">🎁 Daftar Reward</h4>
+        <h4 class="fw-bold mb-0">Daftar Reward</h4>
+
+     
+        <a href="{{ route('pelanggan.loyalty-program.riwayat') }}"
+           class="btn btn-outline-dark rounded-pill px-4 fw-semibold">
+            Riwayat Penukaran
+        </a>
     </div>
 
+    {{-- ================= DAFTAR REWARD ================= --}}
     <div class="row g-4">
 
         @foreach ($program as $p)
@@ -51,19 +58,14 @@
 
                     <div class="card-body d-flex flex-column p-4">
 
-                        {{-- NAMA PROGRAM --}}
                         <h5 class="fw-bold mb-2">
                             {{ $p->nama_program }}
                         </h5>
 
-                        {{-- POINT --}}
-                        <div class="mb-2">
-                            <span class="badge bg-warning text-dark px-3 py-2 rounded-pill">
-                                {{ $p->syarat_poin }} Poin
-                            </span>
-                        </div>
+                        <span class="badge bg-warning text-dark px-3 py-2 rounded-pill mb-2">
+                            {{ $p->syarat_poin }} Poin
+                        </span>
 
-                        {{-- DESKRIPSI --}}
                         @if($p->deskripsi)
                             <p class="text-muted small mt-2">
                                 {{ $p->deskripsi }}
@@ -72,17 +74,13 @@
 
                         <div class="mt-auto pt-3">
 
-                            @if(auth()->guard('pelanggan')->user()->total_poin >= $p->syarat_poin)
-                                <form 
-                                    action="{{ route('pelanggan.loyalty-program.claim', $p->id_program) }}" 
-                                    method="POST"
-                                >
-                                    @csrf
-                                    <button type="submit"
-                                        class="btn btn-warning w-100 fw-bold rounded-pill py-2">
-                                        Tukar Poin
-                                    </button>
-                                </form>
+                            @if($pelanggan->total_poin >= $p->syarat_poin)
+                                <button 
+                                    class="btn btn-warning w-100 fw-bold rounded-pill py-2"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#confirmModal{{ $p->id_program }}">
+                                    Tukar Poin
+                                </button>
                             @else
                                 <button class="btn btn-secondary w-100 rounded-pill py-2" disabled>
                                     Poin Tidak Cukup
@@ -90,22 +88,54 @@
                             @endif
 
                         </div>
+                    </div>
+                </div>
+            </div>
+
+            {{-- ================= MODAL KONFIRMASI ================= --}}
+            <div class="modal fade" id="confirmModal{{ $p->id_program }}" tabindex="-1">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content rounded-4">
+
+                        <div class="modal-header">
+                            <h5 class="modal-title">Konfirmasi Penukaran</h5>
+                            <button class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+
+                        <div class="modal-body">
+                            <p>
+                                Tukarkan <b>{{ $p->syarat_poin }} poin</b> untuk reward:
+                            </p>
+                            <h6 class="fw-bold text-warning">{{ $p->nama_program }}</h6>
+                        </div>
+
+                        <div class="modal-footer">
+                            <button class="btn btn-secondary" data-bs-dismiss="modal">
+                                Batal
+                            </button>
+
+                            <form action="{{ route('pelanggan.loyalty-program.claim', $p->id_program) }}" method="POST">
+                                @csrf
+                                <button type="submit" class="btn btn-warning fw-bold">
+                                    Ya, Tukar
+                                </button>
+                            </form>
+                        </div>
 
                     </div>
                 </div>
-
             </div>
         @endforeach
 
     </div>
 </div>
 
-{{-- ================= STYLE KHUSUS ================= --}}
+{{-- ================= STYLE ================= --}}
 <style>
-    .reward-card:hover {
-        transform: translateY(-6px);
-        box-shadow: 0 20px 45px rgba(0,0,0,.12);
-    }
+.reward-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 20px 45px rgba(0,0,0,.12);
+}
 </style>
 
 @endsection

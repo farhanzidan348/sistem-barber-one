@@ -339,13 +339,22 @@
             <div>
                 Developed by
                 <span class="text-warning fw-semibold">
-                    Muhammad Farhan Zidan
+                    
                 </span>
             </div>
         </div>
     </div>
 </footer>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    // Hapus backdrop modal jika masih ada
+    document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+
+    // Reset body state
+    document.body.classList.remove('modal-open');
+    document.body.style.overflow = 'auto';
+});
+</script>
 </body>
 </html>
